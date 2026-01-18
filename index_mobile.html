@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Simulador de Previdência • Modo Chat (v2R)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#0e7a3e" />
+  <style>
+    :root{
+      --bg:#0c1024;--panel:#0e152a;--panel-2:#111827;--text:#e6edf7;--muted:#9fb0c9;--bot:#1b213e;--user:#1a3b2b;--primary:#22c55e;--accent:#3b82f6;--ring:#94d3a2;--danger:#ef4444;
+      --conserv:#efefef;--moder:#22c55e;--arroj:#3b82f6;
+      --touch:44px; /* altura mínima de toque */
+      --fs-100: clamp(12px, 3.2vw, 14px);
+      --fs-200: clamp(14px, 3.6vw, 16px);
+      --fs-300: clamp(16px, 4.4vw, 18px);
+      --fs-400: clamp(18px, 5.4vw, 22px);
+      --fs-500: clamp(22px, 7vw, 28px);
+      --radius:16px; --radius-sm:12px; --radius-xs:10px;
+      --container: min(100%, 960px);
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text);
+      background:radial-gradient(1200px 600px at 20% -100px,#1b254a 0,#0f1730 50%,var(--bg) 100%);
+      font-size:var(--fs-200);line-height:1.45; padding-bottom: max(env(safe-area-inset-bottom), 0px);
+    }
+    .app{width:var(--container);margin:0 auto;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh}
+    header{padding:clamp(16px,3vw,24px) 16px;border-bottom:1px solid rgba(255,255,255,.06)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;display:grid;place-items:center;background:#0b1223;border:1px solid rgba(255,255,255,.12);border-radius:10px}
+    .brand h1{margin:0;font-size:var(--fs-500)}
+    .brand p{margin:6px 0 0;color:var(--muted);font-size:var(--fs-200)}
+
+    .chat{padding:16px;display:flex;flex-direction:column;gap:14px}
+    .bubble{max-width:760px;padding:12px 14px;border-radius:16px;line-height:1.45;border:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+    .bubble--bot{align-self:flex-start;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border-color:rgba(255,255,255,.12)}
+    .bubble--user{align-self:flex-end;background:linear-gradient(180deg,rgba(34,197,94,.15),rgba(34,197,94,.08));border-color:rgba(34,197,94,.25)}
+    .bubble h3{margin:0 0 6px;font-size:var(--fs-400)}
+
+    .kpis{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+    @media (min-width:720px){ .kpis{grid-template-columns:repeat(2,1fr);} }
+    .kpi{background:#0b1223;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px}
+    .kpi .label{color:var(--muted);font-weight:600;font-size:var(--fs-100)}
+    .kpi .val{font-size:var(--fs-300);font-weight:800;margin-top:4px}
+    .kpi.highlight{border-color:var(--ring);box-shadow:0 0 0 2px rgba(34,197,94,.2)}
+    .notes{color:var(--muted);margin-top:8px;font-size:var(--fs-100)}
+
+    .composer{position:sticky;bottom:0;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0));border-top:1px solid rgba(255,255,255,.06);padding:12px 16px}
+    .inputs{display:grid;grid-template-columns:1fr;gap:12px}
+    @media (min-width:880px){ .inputs{grid-template-columns:1.4fr 1fr 1fr auto;} }
+
+    .profiles{display:flex;gap:10px;align-items:center;background:var(--panel-2);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px}
+    .profile-btn{flex:1;display:flex;align-items:center;gap:10px;justify-content:center;border:none;border-radius:12px;padding:12px;cursor:pointer;font-weight:800;color:var(--text);background:transparent;position:relative;min-height:var(--touch)}
+    .profile-btn .tag{position:absolute;top:-10px;right:10px;font-size:.75rem;background:rgba(255,255,255,.12);padding:4px 8px;border-radius:999px;color:var(--text)}
+    .profile-btn[data-perfil="conservador"]{outline:2px solid rgba(255,255,255,.08)}
+    .profile-btn[data-perfil="moderado"]{outline:2px solid rgba(34,197,94,.35)}
+    .profile-btn[data-perfil="arrojado"]{outline:2px solid rgba(59,130,246,.35)}
+    .profile-btn.active{background:#112834;box-shadow:0 0 0 2px rgba(34,197,94,.25)}
+    .profile-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#0b1223;border:1px solid rgba(255,255,255,.12)}
+    .profile-label{display:flex;flex-direction:column;line-height:1.1}
+    .profile-label strong{font-size:var(--fs-200)}
+    .profile-label small{color:var(--muted)}
+
+    .field{display:grid}
+    .field label{font-size:var(--fs-100);color:var(--muted)}
+    .field input,.field select{background:#0b1223;color:var(--text);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:12px;min-height:var(--touch);font-size:var(--fs-200)}
+    .field input[type=number]{text-align:right}
+
+    .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{font:inherit;padding:12px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.12);cursor:pointer;font-weight:800;min-height:var(--touch)}
+    .btn.primary{background:var(--primary);color:#041022;border:none}
+    .btn.primary:active{transform:translateY(1px)}
+    .btn.ghost{background:transparent;color:var(--text)}
+
+    .advanced{margin-top:10px;background:var(--panel-2);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;display:none}
+    .advanced.grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:900px){.advanced.grid{grid-template-columns:repeat(3,1fr)}}
+    .advanced small{color:var(--muted)}
+    .error{color:var(--danger);font-weight:700}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">💬</div>
+        <div>
+          <h1>Seu Futuro Financeiro — Simulador (Modo Chat)</h1>
+          <p>Escolha seu perfil, informe sua data de nascimento e a renda desejada. Em segundos, mostramos quanto acumular e quanto investir por mês (padrão 65 anos) — agora otimizado para celular.</p>
+        </div>
+      </div>
+    </header>
+    <section id="chat" class="chat" aria-live="polite">
+      <div class="bubble bubble--bot">
+        <h3>Vamos planejar sua aposentadoria? 🧠💚</h3>
+        <p>1) Toque no <strong>perfil</strong> que mais combina com você. 2) Informe sua <strong>data de nascimento</strong> e a <strong>renda mensal desejada</strong> (em reais de hoje). 3) Toque em <strong>Simular</strong>.</p>
+        <p class="muted">Trabalhamos com <strong>taxas reais</strong> (acima da inflação). Você pode ajustar nas configurações avançadas.</p>
+      </div>
+    </section>
+    <footer class="composer" aria-label="Entrada de dados">
+      <div class="inputs">
+        <div class="profiles" role="radiogroup" aria-label="Perfil">
+          <button type="button" class="profile-btn active" data-perfil="moderado">
+            <span class="profile-icon">🟢</span>
+            <span class="profile-label">
+              <strong>Moderado</strong>
+              <small>7% a.a. real</small>
+            </span>
+            <span class="tag">Equilíbrio</span>
+          </button>
+          <button type="button" class="profile-btn" data-perfil="conservador">
+            <span class="profile-icon">⚪</span>
+            <span class="profile-label">
+              <strong>Conservador</strong>
+              <small>5% a.a. real</small>
+            </span>
+            <span class="tag">Estabilidade</span>
+          </button>
+          <button type="button" class="profile-btn" data-perfil="arrojado">
+            <span class="profile-icon">🔵</span>
+            <span class="profile-label">
+              <strong>Arrojado</strong>
+              <small>9% a.a. real</small>
+            </span>
+            <span class="tag">Crescimento</span>
+          </button>
+        </div>
+        <div class="field">
+          <label for="dob">Data de nascimento</label>
+          <input type="date" id="dob" required />
+        </div>
+        <div class="field">
+          <label for="renda">Renda desejada (R$)</label>
+          <input type="number" id="renda" min="0" step="0.01" placeholder="Ex.: 5.000" inputmode="decimal" required />
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btnSimular">Simular</button>
+          <button class="btn ghost" id="btnAdvanced">Avançado</button>
+        </div>
+      </div>
+      <div id="advanced" class="advanced">
+        <div class="advanced grid">
+          <div class="field">
+            <label for="retYears">Duração da aposentadoria (anos)</label>
+            <input type="number" id="retYears" min="1" max="50" value="30" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="saldo">Saldo atual acumulado (R$)</label>
+            <input type="number" id="saldo" min="0" step="0.01" value="0" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label for="rAcc">Retorno anual na acumulação (%)</label>
+            <input type="number" id="rAcc" step="0.01" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label for="rRet">Retorno anual na aposentadoria (%)</label>
+            <input type="number" id="rRet" step="0.01" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label for="contribTiming">Momento da contribuição</label>
+            <select id="contribTiming">
+              <option value="fim" selected>Fim do mês</option>
+              <option value="inicio">Início do mês</option>
+            </select>
+          </div>
+        </div>
+        <small>Usamos as taxas reais que você pediu: Arrojado 9%, Moderado 7%, Conservador 5%. Por padrão, aplicamos a <strong>mesma taxa real</strong> na acumulação e na aposentadoria (você pode separar nos campos acima, se preferir).</small>
+      </div>
+    </footer>
+  </div>
+  <script>
+    // ===== Helpers & defaults =====
+    const fmtBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtNum = new Intl.NumberFormat('pt-BR');
+    const perfilDefaults = {
+      conservador: { rAccA: 0.05, rRetA: 0.05 },
+      moderado: { rAccA: 0.07, rRetA: 0.07 },
+      arrojado: { rAccA: 0.09, rRetA: 0.09 },
+    };
+    let perfilAtual = 'moderado';
+    function yearsTo65(dobStr){
+      const today = new Date();
+      const dob = new Date(dobStr);
+      if(isNaN(dob)) return null;
+      let age = today.getFullYear() - dob.getFullYear();
+      const m = today.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+      return { age, yearsLeft: 65 - age };
+    }
+    const toMonthlyRate = r => Math.pow(1+r, 1/12) - 1;
+    const pvOfAnnuity = (pmt,r,n) => r===0 ? pmt*n : pmt * (1 - Math.pow(1+r,-n)) / r;
+    const fvCompound = (pv,r,n) => pv * Math.pow(1+r,n);
+    function calc({dob, rendaDesejada, retYears, saldoAtual, rAccA, rRetA, timing}){
+      const info = yearsTo65(dob);
+      if(!info) throw new Error('Verifique a data de nascimento.');
+      const {age, yearsLeft} = info;
+      if (yearsLeft <= 0) throw new Error('A regra padrão é 65 anos. Ajuste as taxas/idade se já tiver 65+.');
+      const nAcc = Math.max(Math.round(yearsLeft*12), 0);
+      const nRet = Math.round(retYears*12);
+      const rAccM = toMonthlyRate(rAccA);
+      const rRetM = toMonthlyRate(rRetA);
+      const totalApos = pvOfAnnuity(rendaDesejada, rRetM, nRet);
+      const fvSaldoAtual = saldoAtual>0 ? fvCompound(saldoAtual, rAccM, nAcc) : 0;
+      const alvo = Math.max(totalApos - fvSaldoAtual, 0);
+      const factor = (rAccM===0) ? nAcc : ((Math.pow(1+rAccM,nAcc)-1)/rAccM) * (timing==='inicio' ? (1+rAccM) : 1);
+      const mensal = factor>0 ? (alvo / factor) : 0;
+      const notes = `Taxas reais: acum ${(rAccA*100).toFixed(2)}% a.a. (${(rAccM*100).toFixed(3)}% a.m.) · aposentadoria ${(rRetA*100).toFixed(2)}% a.a. (${(rRetM*100).toFixed(3)}% a.m.). Duração: ${retYears} anos (${nRet} meses).`;
+      return {age, yearsLeft, rendaDesejada, totalAAcumular: totalApos, mensalNecessaria: mensal, notes};
+    }
+
+    // ===== UI wiring =====
+    const chat = document.getElementById('chat');
+    const profileButtons = document.querySelectorAll('.profile-btn');
+    profileButtons.forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        profileButtons.forEach(x=>x.classList.remove('active'));
+        btn.classList.add('active');
+        perfilAtual = btn.dataset.perfil;
+        const d = perfilDefaults[perfilAtual];
+        document.getElementById('rAcc').value = (d.rAccA*100).toFixed(2);
+        document.getElementById('rRet').value = (d.rRetA*100).toFixed(2);
+        const infoBubble = document.createElement('div');
+        infoBubble.className = 'bubble bubble--bot';
+        infoBubble.innerHTML = `<strong>Perfil ${perfilAtual.charAt(0).toUpperCase()+perfilAtual.slice(1)}</strong><br/><span class='muted'>Taxa real padrão carregada: ${(d.rAccA*100).toFixed(0)}% a.a.</span>`;
+        chat.appendChild(infoBubble); chat.scrollTop = chat.scrollHeight;
+      });
+    });
+    document.getElementById('btnAdvanced').addEventListener('click',()=>{
+      const adv = document.getElementById('advanced');
+      const show = adv.style.display !== 'block';
+      adv.style.display = show ? 'block' : 'none';
+    });
+    document.getElementById('btnSimular').addEventListener('click',()=>{
+      const dob = document.getElementById('dob').value;
+      const renda = parseFloat(document.getElementById('renda').value||'0');
+      if(!dob || !renda || renda<=0){
+        const err = document.createElement('div');
+        err.className = 'bubble bubble--bot';
+        err.innerHTML = '<span class="error">Por favor, informe uma data válida e uma renda maior que zero.</span>';
+        chat.appendChild(err); chat.scrollTop = chat.scrollHeight; return;
+      }
+      const d = perfilDefaults[perfilAtual];
+      const rAccPct = parseFloat(document.getElementById('rAcc').value);
+      const rRetPct = parseFloat(document.getElementById('rRet').value);
+      const rAccA = isNaN(rAccPct) ? d.rAccA : rAccPct/100;
+      const rRetA = isNaN(rRetPct) ? d.rRetA : rRetPct/100;
+      const retYears = parseFloat(document.getElementById('retYears').value||'30');
+      const saldo = parseFloat(document.getElementById('saldo').value||'0');
+      const timing = document.getElementById('contribTiming').value;
+      try{
+        const res = calc({dob, rendaDesejada:renda, retYears, saldoAtual:saldo, rAccA, rRetA, timing});
+        const userBubble = document.createElement('div');
+        userBubble.className = 'bubble bubble--user';
+        userBubble.innerHTML = `<strong>Simulação</strong><br/>Perfil: ${perfilAtual} • Nasc.: ${dob} • Renda: ${fmtBRL.format(renda)}`;
+        chat.appendChild(userBubble);
+        const botBubble = document.createElement('div');
+        botBubble.className = 'bubble bubble--bot';
+        botBubble.innerHTML = `
+          <h3>Seu plano aos 65</h3>
+          <div class='kpis'>
+            <div class='kpi'><div class='label'>Idade atual</div><div class='val'>${fmtNum.format(res.age)} anos</div></div>
+            <div class='kpi'><div class='label'>Tempo até os 65</div><div class='val'>${fmtNum.format(res.yearsLeft)} anos (${fmtNum.format(Math.max(Math.round(res.yearsLeft*12),0))} meses)</div></div>
+            <div class='kpi highlight'><div class='label'>Total a acumular</div><div class='val'>${fmtBRL.format(res.totalAAcumular)}</div></div>
+            <div class='kpi highlight'><div class='label'>Contribuição mensal</div><div class='val'>${fmtBRL.format(res.mensalNecessaria)}</div></div>
+          </div>
+          <div class='notes'>${res.notes}</div>
+        `;
+        chat.appendChild(botBubble); chat.scrollTop = chat.scrollHeight;
+      }catch(e){
+        const err = document.createElement('div');
+        err.className = 'bubble bubble--bot';
+        err.innerHTML = `<span class='error'>${e.message}</span>`;
+        chat.appendChild(err); chat.scrollTop = chat.scrollHeight;
+      }
+    });
+    (function(){ const d = perfilDefaults[perfilAtual]; document.getElementById('rAcc').value = (d.rAccA*100).toFixed(2); document.getElementById('rRet').value = (d.rRetA*100).toFixed(2); })();
+  </script>
+</body>
+</html>
